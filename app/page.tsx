@@ -60,7 +60,7 @@ const I = {
   user: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><circle cx="12" cy="8" r="4" /><path d="M4.5 20.5c1.5-4 13.5-4 15 0" /></svg>,
   inbox: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d="M4 5h16v14H4z" /><path d="M4 13h5l1.5 2.5h3L15 13h5" /></svg>,
   plus: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round"><path d="M12 5v14M5 12h14" /></svg>,
-  play: <svg viewBox="0 0 24 24" fill="#f3dc95"><path d="M8 5.5v13l11-6.5z" /></svg>,
+  play: <svg viewBox="0 0 24 24" fill="#F7D27A"><path d="M8 5.5v13l11-6.5z" /></svg>,
   video: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><rect x="3" y="6" width="13" height="12" rx="2" /><path d="m16 10 5-3v10l-5-3" /></svg>,
   photo: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round"><rect x="3" y="5" width="18" height="14" rx="2" /><circle cx="9" cy="10" r="1.8" /><path d="m4 18 5.5-5 4 3.5 3-2.5L21 18" /></svg>,
   text: <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round"><path d="M5 7h14M5 12h14M5 17h9" /></svg>,
@@ -72,10 +72,10 @@ function ArchArt() {
   return (
     <svg viewBox="0 0 300 380" aria-hidden="true">
       <defs>
-        <linearGradient id="kvGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#f6e3a6" /><stop offset="0.5" stopColor="#e7c571" /><stop offset="1" stopColor="#c78d33" /></linearGradient>
-        <radialGradient id="kvGlow" cx="0.5" cy="0.55" r="0.6"><stop offset="0" stopColor="#f3dc95" stopOpacity="0.55" /><stop offset="1" stopColor="#f3dc95" stopOpacity="0" /></radialGradient>
-        <linearGradient id="kvDoor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#f3dc95" stopOpacity="0.42" /><stop offset="1" stopColor="#e7c571" stopOpacity="0.08" /></linearGradient>
-        <linearGradient id="kvBeam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#f3dc95" stopOpacity="0.28" /><stop offset="1" stopColor="#f3dc95" stopOpacity="0" /></linearGradient>
+        <linearGradient id="kvGold" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#F7D27A" /><stop offset="0.5" stopColor="#E8B64A" /><stop offset="1" stopColor="#c9962f" /></linearGradient>
+        <radialGradient id="kvGlow" cx="0.5" cy="0.55" r="0.6"><stop offset="0" stopColor="#F7D27A" stopOpacity="0.55" /><stop offset="1" stopColor="#F7D27A" stopOpacity="0" /></radialGradient>
+        <linearGradient id="kvDoor" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#F7D27A" stopOpacity="0.42" /><stop offset="1" stopColor="#E8B64A" stopOpacity="0.08" /></linearGradient>
+        <linearGradient id="kvBeam" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#F7D27A" stopOpacity="0.28" /><stop offset="1" stopColor="#F7D27A" stopOpacity="0" /></linearGradient>
       </defs>
       <ellipse cx="150" cy="210" rx="150" ry="170" fill="url(#kvGlow)" />
       <path d="M70 350 L70 160 A80 80 0 0 1 230 160 L230 350 Z" fill="url(#kvDoor)" />
@@ -85,7 +85,7 @@ function ArchArt() {
       <circle cx="150" cy="62" r="5" fill="url(#kvGold)" />
       <path d="M92 350 L60 380 L240 380 L208 350 Z" fill="url(#kvBeam)" />
       <path d="M40 350 L260 350" stroke="url(#kvGold)" strokeWidth="5" strokeLinecap="round" />
-      <path d="M150 180 v120" stroke="#f6e3a6" strokeOpacity="0.35" strokeWidth="2" />
+      <path d="M150 180 v120" stroke="#F7D27A" strokeOpacity="0.35" strokeWidth="2" />
     </svg>
   )
 }
@@ -196,7 +196,7 @@ export default function App() {
       {inApp && (
         <div className="shell">
           <header className="topbar">
-            <button className="brandbtn" onClick={() => go('#/feed')} aria-label="KEEVARA home"><img className="brand-logo-sm" src="/keevara-logo-192.png" alt="" width={40} height={40} /><span className="wordmark">KEEVARA</span></button>
+            <button className="brandbtn" onClick={() => go('#/feed')} aria-label="KEEVARA home"><img className="brand-logo-sm" src="/keevara-mark-512.png" alt="" width={40} height={40} /><span className="wordmark">KEEVARA</span></button>
             <div className="topbar-right">
               <button className={'btn btn-ghost btn-small' + (route.view === 'vision' ? ' active' : '')} onClick={() => go('#/vision')}>Vision</button>
               {me ? (
@@ -237,7 +237,7 @@ function Welcome({ onSignup, onSignin, onExplore }: { onSignup: () => void; onSi
   return (
     <main className="welcome">
       <div className="welcome-top"><span className="eyebrow">Welcome home</span></div>
-      <div className="arch-wrap logo-stage"><div className="stage-arch" aria-hidden="true"><ArchArt /></div><img className="brand-logo" src="/keevara-logo-512.webp" alt="KEEVARA logo: a gold staircase rising inside a gold circle toward a glowing center" width={512} height={512} /></div>
+      <div className="arch-wrap logo-stage"><div className="stage-arch" aria-hidden="true"><ArchArt /></div><img className="brand-logo" src="/keevara-mark-512.png" alt="KEEVARA logo: a gold staircase rising inside a gold circle toward a glowing center" width={512} height={512} /></div>
       <div className="welcome-brand">
         <h1 className="wordmark serif">KEEVARA</h1>
         <p className="tagline serif">Make media relevant again.</p>
