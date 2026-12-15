@@ -450,3 +450,16 @@ a { color: var(--gold-light); }
 .v-story { width: 100%; max-width: 760px; margin: 40px auto 0; padding: 36px 18px; border-radius: 26px; border: 1px solid rgba(247, 210, 122, 0.35); background: radial-gradient(90% 60% at 50% 0%, rgba(42, 31, 92, 0.6), rgba(11, 13, 31, 0.6)); display: flex; flex-direction: column; align-items: center; }
 .v-story .st-logo { margin-top: 0; }
 .v-story .st-logo img { width: 96px; height: 96px; }
+
+/* ---------- branded 404 ---------- */
+.nf { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 12px; padding: 32px 20px; }
+.nf-mark { width: 110px; height: 110px; object-fit: contain; filter: drop-shadow(0 0 24px rgba(247, 210, 122, 0.45)); }
+.nf-brand { margin: 0; letter-spacing: 0.4em; padding-left: 0.4em; color: var(--gold-light); font-size: 18px; }
+.nf h1 { margin: 8px 0 0; font-size: 28px; }
+.nf-p { margin: 0; color: var(--muted); max-width: 380px; }
+.nf-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; margin-top: 8px; }
+.nf-actions .btn { min-height: 44px; text-decoration: none; display: inline-flex; align-items: center; }
+.community-label { flex-wrap: wrap; border-radius: 18px; }
+
+/* long unbroken words wrap instead of widening the page */
+.bio, .be-text, .dp-q, .dp-label, .dp-sugg li, .next-now, .origin-cap, .opp p, .note, .st-p, .target-note, .hint { overflow-wrap: anywhere; }

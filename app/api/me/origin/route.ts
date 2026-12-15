@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto'
 import { currentUserId, errorResponse } from '@/lib/session'
 import { updateProfile, AppError } from '@/lib/store'
 import { putMedia } from '@/lib/db'
+import { looksLikeVideo } from '@/lib/video'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -19,6 +20,7 @@ export async function POST(req: Request) {
     if (!mime) throw new AppError('Your Origin Story needs to be a video Clipper (MP4, MOV or WebM)')
     const buf = Buffer.from(await file.arrayBuffer())
     if (buf.length > 25 * 1024 * 1024) throw new AppError('That Clipper is too large (25 MB max). Try a shorter clip.')
+    if (!looksLikeVideo(buf)) throw new AppError('That file is not a readable video. Try an MP4, MOV or WebM Clipper.')
     const mid = randomUUID()
     await putMedia(mid, mime, buf)
     const caption = String(form.get('caption') ?? '').replace(/[ \t]+/g, ' ').trim().slice(0, 500)

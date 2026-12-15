@@ -4,6 +4,7 @@ import sharp from 'sharp'
 import { requireUserId, errorResponse } from '@/lib/session'
 import { addMoment, AppError } from '@/lib/store'
 import { putMedia } from '@/lib/db'
+import { looksLikeVideo } from '@/lib/video'
 
 export const dynamic = 'force-dynamic'
 export const runtime = 'nodejs'
@@ -34,6 +35,7 @@ export async function POST(req: Request) {
         const mime = VIDEO_TYPES[(file.type || '').split(';')[0].toLowerCase()]
         if (!mime) throw new AppError('Clippers need to be a video (MP4, MOV or WebM)')
         if (buf.length > MAX_VIDEO) throw new AppError('That Clipper is too large (25 MB max). Try a shorter clip.')
+        if (!looksLikeVideo(buf)) throw new AppError('That file is not a readable video. Try an MP4, MOV or WebM Clipper.')
         await putMedia(id, mime, buf)
       }
       media = '/api/media/' + id

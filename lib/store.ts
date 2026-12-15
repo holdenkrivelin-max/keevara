@@ -572,11 +572,17 @@ export async function stats() {
   const s = await ready()
   const users = s.users.filter(visible)
   const moments = s.moments.filter((m) => visible(m))
+  // A journey belongs to someone with moments on their own path. Seed accounts that only add community
+  // moments, votes or suggestions to other people's journeys (Lena Park, Theo Brandt) are community members, not journeys.
+  const hasOwn = (u: User) => moments.some((m) => m.journeyUserId === u.id && !m.community)
+  const journeys = users.filter((u) => !u.isSeed || hasOwn(u))
   return {
     storage: hasDb() ? 'supabase' : 'memory',
-    journeys: users.length, moments: moments.length, clippers: moments.filter((m) => m.kind === 'clipper').length,
+    journeys: journeys.length, moments: moments.length, clippers: moments.filter((m) => m.kind === 'clipper').length,
     communityMoments: moments.filter((m) => m.community).length,
-    seedJourneys: users.filter((u) => u.isSeed).length, nonSeedJourneys: users.filter((u) => !u.isSeed).length,
+    seedJourneys: journeys.filter((u) => u.isSeed).length, nonSeedJourneys: journeys.filter((u) => !u.isSeed).length,
+    seedCommunityMembers: users.filter((u) => u.isSeed && !hasOwn(u)).length,
+    accounts: users.length, nonSeedAccounts: users.filter((u) => !u.isSeed).length,
     nonSeedMoments: moments.filter((m) => !m.isSeed).length, seedHidden: hideSeed(),
   }
 }
