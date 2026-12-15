@@ -181,6 +181,21 @@ export default function App() {
     window.addEventListener('hashchange', onHash)
     api('/api/me').then((d) => {
       setMe(d.user)
+      const h = window.location.hash.replace(/^#\/?/, '').split('/')[0]
+      // Plain-path aliases land here: /me and /profile -> #/me, /capture -> #/capture
+      if (h === 'me' || h === 'capture') {
+        if (d.user) {
+          window.history.replaceState(null, '', '/#/journey/' + d.user.id)
+          setRoute({ view: 'journey', id: d.user.id })
+          if (h === 'capture') setCapture({})
+        } else {
+          window.history.replaceState(null, '', '/')
+          setRoute({ view: 'welcome' })
+          setAuth(h === 'capture' ? 'signin' : 'signin')
+        }
+        return
+      }
+      if (h === 'signin' || h === 'signup') { setAuth(h); window.history.replaceState(null, '', '/') }
       const r = parseHash()
       if (d.user && r.view === 'welcome') { window.location.hash = '#/feed'; setRoute({ view: 'feed' }) } else setRoute(r)
     }).catch(() => setRoute(parseHash())).finally(() => setBooted(true))
