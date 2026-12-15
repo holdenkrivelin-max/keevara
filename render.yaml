@@ -1,0 +1,15 @@
+# Render Blueprint for KEEVARA — free web service. Data and uploaded media live in Supabase Postgres (schema keevara), so the ephemeral disk is fine.
+services:
+  - type: web
+    name: keevara
+    runtime: node
+    plan: free
+    region: virginia
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: DATABASE_URL # Supabase Session pooler URL for the keevara_app role
+        sync: false
