@@ -33,7 +33,7 @@ export default function VisionPage() {
   return (
     <main className="vision">
       <nav className="v-top"><a className="btn btn-ghost btn-small" href="/">← KEEVARA</a><a className="btn btn-gold btn-small" href="/#/feed">Explore journeys</a></nav>
-      <div className="v-arch" aria-hidden="true" />
+      <div className="v-logo-stage"><div className="v-arch" aria-hidden="true" /><img className="v-logo" src="/keevara-logo-512.webp" alt="KEEVARA logo" width={512} height={512} /></div>
       <article className="v-body">{out}</article>
       <section className="v-roadmap" aria-label="Keevara Originals roadmap">
         <p className="eyebrow">Future vision · roadmap</p>
