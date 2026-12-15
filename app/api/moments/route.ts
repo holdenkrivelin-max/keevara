@@ -38,7 +38,7 @@ export async function POST(req: Request) {
       }
       media = '/api/media/' + id
     }
-    const moment = await addMoment(meId, { kind, caption, journeyUserId, media, milestoneId: form.get('milestoneId'), firstType: form.get('firstType') })
+    const moment = await addMoment(meId, { kind, caption, journeyUserId, media, milestoneId: form.get('milestoneId'), firstType: form.get('firstType'), decisionId: form.get('decisionId') })
     return NextResponse.json({ moment })
   } catch (e) { return errorResponse(e) }
 }

@@ -1,7 +1,7 @@
 // KEEVARA store: accounts, sessions, journeys, moments, follows. Persisted as one JSON snapshot in Supabase (schema keevara).
 import { randomBytes, randomUUID, scryptSync, timingSafeEqual, createHash } from 'node:crypto'
 import { loadState, saveState, hasDb } from './db'
-import { SEED_USERS, SEED_MOMENTS, SEED_FOLLOWS, SEED_MILESTONES, SEED_OPPORTUNITIES, SEED_DECISIONS, SEED_FIRSTS, type OpportunityKind } from './seed'
+import { SEED_USERS, SEED_MOMENTS, SEED_FOLLOWS, SEED_MILESTONES, SEED_OPPORTUNITIES, SEED_DECISIONS, SEED_FIRSTS, SEED_PROFILES, SEED_DECISION_OUTCOMES, type OpportunityKind } from './seed'
 
 export class AppError extends Error { status: number; constructor(msg: string, status = 400) { super(msg); this.status = status } }
 
@@ -9,10 +9,15 @@ export type MomentKind = 'clipper' | 'photo' | 'text'
 export interface User {
   id: string; name: string; nameKey: string; building: string; passHash: string | null; salt: string | null
   journeyStart: string; createdAt: string; isSeed: boolean; hue: number; goal?: string; bio?: string; avatar?: string | null
+  kind?: PersonKind | ''; inspiration?: string; links?: ProfileLink[]; origin?: OriginStory | null
 }
+export type PersonKind = 'Founder' | 'Creator' | 'Builder'
+export const PERSON_KINDS: PersonKind[] = ['Founder', 'Creator', 'Builder']
+export interface ProfileLink { label: string; url: string }
+export interface OriginStory { media: string; caption: string; createdAt: string }
 export interface Moment {
   id: string; journeyUserId: string; authorId: string; kind: MomentKind; caption: string
-  media: string | null; poster: string | null; day: number; createdAt: string; community: boolean; isSeed: boolean; milestoneId?: string | null; firstType?: string | null
+  media: string | null; poster: string | null; day: number; createdAt: string; community: boolean; isSeed: boolean; milestoneId?: string | null; firstType?: string | null; decisionId?: string | null
 }
 export interface Milestone { id: string; userId: string; title: string; reachedMomentId: string | null; reachedDay: number | null; createdAt: string; isSeed: boolean }
 export const OPPORTUNITY_KINDS: OpportunityKind[] = ['collaborators', 'mentors', 'customers', 'feedback', 'gig']
@@ -20,9 +25,9 @@ export interface Opportunity { id: string; userId: string; kind: OpportunityKind
 export interface HelpNote { id: string; opportunityId: string; toUserId: string; fromUserId: string; note: string; createdAt: string; read: boolean; isSeed: boolean }
 export interface Session { tokenHash: string; userId: string; expires: number }
 export interface Follow { followerId: string; followeeId: string; createdAt: string }
-interface State { version: number; seeded: boolean; users: User[]; moments: Moment[]; sessions: Session[]; follows: Follow[]; milestones: Milestone[]; opportunities: Opportunity[]; helpNotes: HelpNote[]; progressSeeded?: boolean; decisions: Decision[]; votes: Vote[]; suggestions: Suggestion[]; featuresSeeded?: boolean }
+interface State { version: number; seeded: boolean; users: User[]; moments: Moment[]; sessions: Session[]; follows: Follow[]; milestones: Milestone[]; opportunities: Opportunity[]; helpNotes: HelpNote[]; progressSeeded?: boolean; decisions: Decision[]; votes: Vote[]; suggestions: Suggestion[]; featuresSeeded?: boolean; profilesSeeded?: boolean }
 export const FIRST_TYPES = ['First idea', 'First attempt', 'First prototype', 'First website', 'First app', 'First customer', 'First breakthrough', 'Funding', 'Partnership', 'Launch'] as const
-export interface Decision { id: string; userId: string; question: string; options: string[]; closesAt: string | null; closed: boolean; createdAt: string; isSeed: boolean }
+export interface Decision { resolvedMomentId?: string | null; id: string; userId: string; question: string; options: string[]; closesAt: string | null; closed: boolean; createdAt: string; isSeed: boolean }
 export interface Vote { decisionId: string; userId: string; option: number; createdAt: string }
 export interface Suggestion { id: string; decisionId: string; userId: string; text: string; createdAt: string }
 
@@ -98,10 +103,11 @@ export async function ready() {
     s.sessions ??= []; s.follows ??= []; s.moments ??= []
     s.milestones ??= []; s.opportunities ??= []; s.helpNotes ??= []
     s.decisions ??= []; s.votes ??= []; s.suggestions ??= []
-    const before = s.seeded && s.progressSeeded && s.featuresSeeded
+    const before = s.seeded && s.progressSeeded && s.featuresSeeded && s.profilesSeeded
     addSeed(s)
     addSeedProgress(s)
     addSeedFeatures(s)
+    addSeedProfiles(s)
     g.__kvState = s
     if (!before && hasDb()) await saveState(s)
   })().catch((e) => { g.__kvReady = undefined; throw e })
@@ -148,6 +154,25 @@ function addSeedFeatures(s: State) {
   s.featuresSeeded = true
 }
 
+/** Person profile sections for example journeys. Idempotent, separate flag so already-seeded states get them too. */
+function addSeedProfiles(s: State) {
+  if (s.profilesSeeded) return
+  for (const p of SEED_PROFILES) {
+    const su = s.users.find((x) => x.id === 'seed-' + p.key)
+    if (!su) continue
+    if (!su.kind) su.kind = p.kind
+    if (!su.inspiration) su.inspiration = p.inspiration
+    if (!su.links) su.links = p.links
+    if (!su.origin) su.origin = { media: '/seed/' + p.originArt + '.svg', caption: p.originCaption, createdAt: su.journeyStart }
+  }
+  for (const o of SEED_DECISION_OUTCOMES) {
+    const d = s.decisions.filter((x) => x.userId === 'seed-' + o.journey && x.isSeed)[o.decisionIndex]
+    const m = s.moments.find((x) => x.journeyUserId === 'seed-' + o.journey && x.day === o.momentDay && x.isSeed && !x.community)
+    if (d && m && !d.resolvedMomentId) { d.resolvedMomentId = m.id; m.decisionId = d.id }
+  }
+  s.profilesSeeded = true
+}
+
 // ---------- names & passwords ----------
 /** Names keep every inner space. Only leading/trailing whitespace is trimmed, and runs of spaces collapse to one. */
 export function cleanName(raw: unknown): string {
@@ -178,7 +203,7 @@ function newSession(s: State, userId: string) {
 
 const cleanText = (v: unknown, max: number) => (typeof v === 'string' ? v.replace(/\s+/g, ' ').trim().slice(0, max) : '')
 
-export function signUp(input: { name?: unknown; password?: unknown; building?: unknown; goal?: unknown }) {
+export function signUp(input: { name?: unknown; password?: unknown; building?: unknown; goal?: unknown; kind?: unknown }) {
   return write((s) => {
     const name = cleanName(input.name)
     const password = checkPassword(input.password)
@@ -187,7 +212,8 @@ export function signUp(input: { name?: unknown; password?: unknown; building?: u
     const salt = randomBytes(16).toString('hex')
     const now = new Date().toISOString()
     const goal = cleanText(input.goal, 100)
-    const u: User = { id: randomUUID(), name, nameKey: nameKey(name), building, goal, passHash: hashPass(password, salt), salt, journeyStart: now, createdAt: now, isSeed: false, hue: Math.floor(Math.random() * 360) }
+    const kind = PERSON_KINDS.includes(input.kind as PersonKind) ? (input.kind as PersonKind) : ''
+    const u: User = { id: randomUUID(), name, nameKey: nameKey(name), building, goal, passHash: hashPass(password, salt), salt, journeyStart: now, createdAt: now, isSeed: false, kind, hue: Math.floor(Math.random() * 360) }
     s.users.push(u)
     return { token: newSession(s, u.id), user: u }
   })
@@ -219,6 +245,15 @@ export async function userIdForSession(token: string | undefined) {
 // ---------- views ----------
 const visible = (x: { isSeed: boolean }) => !(hideSeed() && x.isSeed)
 
+/** Day of the path counted from the person's first moment (falls back to journey start when there are no moments yet). */
+export function pathDay(s: State, u: User, now = Date.now()) {
+  const own = s.moments.filter((m) => m.journeyUserId === u.id && !m.community && visible(m))
+  const pool = own.length ? own : s.moments.filter((m) => m.journeyUserId === u.id && visible(m))
+  if (!pool.length) return 1
+  const firstDay = Math.max(1, Math.min(...pool.map((m) => m.day)))
+  return Math.max(1, dayCount(u, now) - firstDay + 1)
+}
+
 export function dayCount(u: User, now = Date.now()) {
   return Math.max(1, Math.floor((now - Date.parse(u.journeyStart)) / DAY) + 1)
 }
@@ -227,6 +262,7 @@ export function publicUser(s: State, u: User, viewerId: string | null) {
   const moments = s.moments.filter((m) => m.journeyUserId === u.id && visible(m))
   return {
     id: u.id, name: u.name, building: u.building, goal: u.goal ?? '', bio: u.bio ?? '', avatar: u.avatar ?? null, dayCount: dayCount(u),
+    pathDay: pathDay(s, u), kind: u.kind ?? '', inspiration: u.inspiration ?? '', links: u.links ?? [], origin: u.origin ?? null,
     milestonesTotal: s.milestones.filter((x) => x.userId === u.id && visible(x)).length,
     milestonesReached: s.milestones.filter((x) => x.userId === u.id && visible(x) && x.reachedDay != null).length,
     openOpportunities: s.opportunities.filter((x) => x.userId === u.id && x.open && visible(x)).length,
@@ -260,6 +296,8 @@ export function momentView(s: State, m: Moment, viewerId: string | null) {
     id: m.id, kind: m.kind, caption: m.caption, media: m.media, poster: m.poster, day: m.day, createdAt: m.createdAt,
     community: m.community, isSeed: m.isSeed,
     firstType: m.firstType ?? null,
+    decisionId: m.decisionId ?? null,
+    decisionQuestion: m.decisionId ? (s.decisions.find((d) => d.id === m.decisionId)?.question ?? null) : null,
     milestone: m.milestoneId ? (s.milestones.find((x) => x.id === m.milestoneId && x.reachedMomentId === m.id)?.title ?? null) : null,
     journey: { id: owner.id, name: owner.name, building: owner.building, hue: owner.hue, avatar: owner.avatar ?? null, dayCount: dayCount(owner) },
     author: { id: author.id, name: author.name, hue: author.hue, avatar: author.avatar ?? null },
@@ -287,13 +325,14 @@ export async function journey(id: string, viewerId: string | null) {
   ms.sort((a, b) => a.day - b.day || Date.parse(a.createdAt) - Date.parse(b.createdAt))
   const milestones = s.milestones.filter((x) => x.userId === u.id && visible(x)).map((x) => ({ id: x.id, title: x.title, reached: x.reachedDay != null, reachedDay: x.reachedDay, reachedMomentId: x.reachedMomentId }))
   const opportunities = s.opportunities.filter((x) => x.userId === u.id && visible(x) && (x.open || viewerId === u.id)).map((x) => opportunityView(s, x))
-  const decisions = s.decisions.filter((d) => d.userId === u.id && visible(d)).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).map((d) => decisionView(s, d, viewerId, viewerId === u.id))
+  const decisions = s.decisions.filter((d) => d.userId === u.id && visible(d)).sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)).map((d) => ({ ...decisionView(s, d, viewerId, viewerId === u.id), day: decisionDay(u, d), resolvedMomentId: d.resolvedMomentId ?? null }))
   const firsts = FIRST_TYPES.map((t) => {
     const m = ms.find((x) => x.firstType === t)
     return { type: t, reached: !!m, day: m?.day ?? null, momentId: m?.id ?? null }
   })
   return { user: publicUser(s, u, viewerId), moments: ms.map((m) => momentView(s, m, viewerId)), milestones, opportunities, decisions, firsts }
 }
+function decisionDay(u: User, d: Decision) { return Math.max(1, Math.floor((Date.parse(d.createdAt) - Date.parse(u.journeyStart)) / DAY) + 1) }
 export function decisionOpen(d: Decision, now = Date.now()) { return !d.closed && !(d.closesAt && Date.parse(d.closesAt) <= now) }
 function decisionView(s: State, d: Decision, viewerId: string | null, ownerView: boolean) {
   const votes = s.votes.filter((v) => v.decisionId === d.id && visibleUser(s, v.userId))
@@ -364,7 +403,7 @@ export async function me(viewerId: string | null) {
   return u ? publicUser(s, u, viewerId) : null
 }
 
-export function updateProfile(userId: string, input: { building?: unknown; goal?: unknown; bio?: unknown; name?: unknown; avatar?: string | null }) {
+export function updateProfile(userId: string, input: { building?: unknown; goal?: unknown; bio?: unknown; name?: unknown; avatar?: string | null; kind?: unknown; inspiration?: unknown; links?: unknown; origin?: OriginStory | null }) {
   return write((s) => {
     const u = s.users.find((x) => x.id === userId)
     if (!u) throw new AppError('Please sign in', 401)
@@ -372,6 +411,22 @@ export function updateProfile(userId: string, input: { building?: unknown; goal?
     if (input.goal !== undefined) u.goal = cleanText(input.goal, 100)
     if (input.bio !== undefined) u.bio = typeof input.bio === 'string' ? input.bio.replace(/[ \t]+/g, ' ').trim().slice(0, 240) : ''
     if (input.avatar !== undefined) u.avatar = input.avatar
+    if (input.kind !== undefined) u.kind = PERSON_KINDS.includes(input.kind as PersonKind) ? (input.kind as PersonKind) : ''
+    if (input.inspiration !== undefined) u.inspiration = typeof input.inspiration === 'string' ? input.inspiration.replace(/[ \t]+/g, ' ').trim().slice(0, 600) : ''
+    if (input.links !== undefined) {
+      const arr = Array.isArray(input.links) ? input.links : []
+      const links: ProfileLink[] = []
+      for (const l of arr.slice(0, 5)) {
+        if (!l || typeof l !== 'object') continue
+        let url = cleanText((l as Record<string, unknown>).url, 300)
+        if (!url) continue
+        if (!/^https?:\/\//i.test(url)) url = 'https://' + url
+        try { const pu = new URL(url); if (!/^https?:$/.test(pu.protocol)) continue; url = pu.toString() } catch { throw new AppError('One of the links is not a valid web address') }
+        links.push({ label: cleanText((l as Record<string, unknown>).label, 60) || new URL(url).hostname, url })
+      }
+      u.links = links
+    }
+    if (input.origin !== undefined) u.origin = input.origin
     if (input.name !== undefined) {
       const name = cleanName(input.name)
       if (s.users.some((x) => x.id !== userId && x.nameKey === nameKey(name) && (!x.isSeed || !hideSeed()))) throw new AppError('That name is already on KEEVARA.', 409)
@@ -452,7 +507,7 @@ export function markInboxRead(userId: string) {
   return write((s) => { for (const h of s.helpNotes) if (h.toUserId === userId) h.read = true })
 }
 
-export function addMoment(authorId: string, input: { journeyUserId?: unknown; kind?: unknown; caption?: unknown; media?: string | null; poster?: string | null; milestoneId?: unknown; firstType?: unknown }) {
+export function addMoment(authorId: string, input: { journeyUserId?: unknown; kind?: unknown; caption?: unknown; media?: string | null; poster?: string | null; milestoneId?: unknown; firstType?: unknown; decisionId?: unknown }) {
   return write((s) => {
     const author = s.users.find((x) => x.id === authorId)
     if (!author) throw new AppError('Please sign in to capture a moment', 401)
@@ -478,6 +533,13 @@ export function addMoment(authorId: string, input: { journeyUserId?: unknown; ki
     if (typeof input.firstType === 'string' && input.firstType && owner.id === author.id) {
       if (!(FIRST_TYPES as readonly string[]).includes(input.firstType)) throw new AppError('Choose a Firsts milestone from the list')
       m.firstType = input.firstType
+    }
+    if (typeof input.decisionId === 'string' && input.decisionId && owner.id === author.id) {
+      const d = s.decisions.find((x) => x.id === input.decisionId && x.userId === owner.id)
+      if (!d) throw new AppError('That decision point could not be found', 404)
+      m.decisionId = d.id
+      d.resolvedMomentId = m.id
+      d.closed = true
     }
     s.moments.push(m)
     return momentView(s, m, authorId)

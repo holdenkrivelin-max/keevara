@@ -1,5 +1,6 @@
 import type { Metadata } from 'next'
 import { MANIFESTO } from '@/lib/manifesto'
+import { StoryText } from '../story-invite'
 
 export const metadata: Metadata = { title: 'Vision · KEEVARA', description: 'KEEVARA — The future of relevant media.' }
 
@@ -45,6 +46,11 @@ export default function VisionPage() {
           <li className="future"><b>Keevara Originals</b><span>Future vision</span></li>
           <li className="future"><b>Keevara Studios</b><span>Future vision</span></li>
         </ol>
+      </section>
+      <section className="v-story" aria-label="We Want Your Story">
+        <div className="st-logo"><img src="/keevara-mark-512.png" alt="KEEVARA logo" width={512} height={512} /></div>
+        <article className="st-body"><StoryText /></article>
+        <div className="st-cta"><a className="btn btn-gold st-tell" href="/?signup=1">Tell your story</a></div>
       </section>
       <p className="footer-note">KEEVARA · Real people, real projects, from Day 1.</p>
     </main>

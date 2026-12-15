@@ -116,3 +116,18 @@ export const SEED_DECISIONS: SeedDecision[] = [
   { journey: 'imani', day: 40, question: 'What should the first version focus on?', options: ['A simpler welcome screen', 'More features', 'A guided tour'], closed: true, votes: [['maya', 0], ['sam', 0], ['lena', 2]] },
   { journey: 'imani', day: 130, question: 'How should launch day be shared?', options: ['A live Clipper', 'A written story', 'A community Q&A'], votes: [['sam', 0], ['theo', 2]] },
 ]
+
+// Person profile sections for the example journeys: kind, Origin Story, The Back End (inspiration + where the work lives),
+// and which moment landed on the path as the outcome of a decision point.
+export interface SeedProfile { key: string; kind: 'Founder' | 'Creator' | 'Builder'; originArt: string; originCaption: string; inspiration: string; links: { label: string; url: string }[] }
+export const SEED_PROFILES: SeedProfile[] = [
+  { key: 'maya', kind: 'Builder', originArt: 'baker-notebook', originCaption: 'Origin Story: I grew up watching my grandmother bake before sunrise. The idea of my own bakery sat with me for years, until Day 1 when I wrote it down. This is how it started, and why.', inspiration: 'My grandmother’s kitchen, where bread meant home. I wanted a place where neighbors could start their day the same way.', links: [{ label: 'Maya’s bakery journey on KEEVARA', url: 'https://keevara.onrender.com/#/journey/seed-maya' }] },
+  { key: 'sam', kind: 'Creator', originArt: 'music-guitar', originCaption: 'Origin Story: The first riff came to me at 2 AM in my bedroom. I kept it to myself for months, then decided to document the whole road to a first album, from the idea to the release show.', inspiration: 'Songs my dad played on long drives. I wanted to make a record that feels like a road trip home.', links: [{ label: 'Sam’s album journey on KEEVARA', url: 'https://keevara.onrender.com/#/journey/seed-sam' }] },
+  { key: 'imani', kind: 'Founder', originArt: 'founder-sketch', originCaption: 'Origin Story: It began as a sketch on a napkin after a frustrating afternoon trying to share my progress with friends. I wanted a place that shows the beginning, not just the finish.', inspiration: 'Watching friends give up on ideas because nobody saw the early work. I wanted to build the place where early work gets seen.', links: [{ label: 'Imani’s product journey on KEEVARA', url: 'https://keevara.onrender.com/#/journey/seed-imani' }] },
+]
+// decision index on a journey -> [journey, day of the moment that shows the step happened]
+export const SEED_DECISION_OUTCOMES: { journey: string; decisionIndex: number; momentDay: number }[] = [
+  { journey: 'maya', decisionIndex: 0, momentDay: 118 },
+  { journey: 'sam', decisionIndex: 0, momentDay: 110 },
+  { journey: 'imani', decisionIndex: 0, momentDay: 79 },
+]

@@ -4,24 +4,26 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 type Kind = 'clipper' | 'photo' | 'text'
 interface UserV {
   id: string; name: string; building: string; goal: string; bio: string; avatar: string | null; dayCount: number; journeyStart: string; isSeed: boolean; hue: number
-  momentCount: number; followers: number; following: number; isFollowing: boolean; isMe: boolean
+  momentCount: number; pathDay: number; kind: string; inspiration: string; links: { label: string; url: string }[]; origin: { media: string; caption: string; createdAt: string } | null
+  followers: number; following: number; isFollowing: boolean; isMe: boolean
   contributor: { count: number; communityMoments: number; votes: number; suggestions: number; helpOffers: number; badges: string[] }
   milestonesTotal: number; milestonesReached: number; openOpportunities: number
 }
 interface MomentV {
   id: string; kind: Kind; caption: string; media: string | null; poster: string | null; day: number; createdAt: string
-  community: boolean; isSeed: boolean; milestone: string | null; firstType: string | null; canDelete: boolean
+  community: boolean; isSeed: boolean; milestone: string | null; firstType: string | null; canDelete: boolean; decisionId: string | null; decisionQuestion: string | null
   journey: { id: string; name: string; building: string; hue: number; avatar: string | null; dayCount: number }
   author: { id: string; name: string; hue: number; avatar: string | null }
 }
 interface MilestoneV { id: string; title: string; reached: boolean; reachedDay: number | null; reachedMomentId: string | null }
 interface OppV { id: string; userId: string; kind: string; text: string; open: boolean; createdAt: string; helpCount: number }
 interface JourneyV { user: UserV; moments: MomentV[]; milestones: MilestoneV[]; opportunities: OppV[]; decisions: DecisionV[]; firsts: FirstV[] }
-interface DecisionV { id: string; question: string; closesAt: string | null; open: boolean; createdAt: string; isSeed: boolean; options: { label: string; votes: number }[]; totalVotes: number; myVote: number | null; suggestions: { id: string; text: string; createdAt: string; author: { id: string; name: string; avatar: string | null } }[]; voters: { id: string; name: string; avatar: string | null }[]; isOwner: boolean }
+interface DecisionV { id: string; question: string; closesAt: string | null; open: boolean; createdAt: string; isSeed: boolean; options: { label: string; votes: number }[]; totalVotes: number; myVote: number | null; suggestions: { id: string; text: string; createdAt: string; author: { id: string; name: string; avatar: string | null } }[]; voters: { id: string; name: string; avatar: string | null }[]; isOwner: boolean; day: number; resolvedMomentId: string | null }
 interface FirstV { type: string; reached: boolean; day: number | null; momentId: string | null }
 const FIRST_TYPES = ['First idea', 'First attempt', 'First prototype', 'First website', 'First app', 'First customer', 'First breakthrough', 'Funding', 'Partnership', 'Launch']
 interface InboxNote { id: string; note: string; createdAt: string; read: boolean; from: { id: string; name: string; building: string; avatar: string | null } | null; opportunity: { id: string; kind: string; text: string } | null }
 
+const PERSON_KINDS = ['Founder', 'Creator', 'Builder']
 const OPP_LABEL: Record<string, string> = { collaborators: 'Collaborators', mentors: 'Mentors', customers: 'Early customers', feedback: 'Feedback', gig: 'A gig' }
 
 async function api(url: string, opts?: RequestInit) {
@@ -120,7 +122,7 @@ function Media({ m }: { m: MomentV }) {
 function CommunityLabel({ m, go }: { m: MomentV; go: (r: string) => void }) {
   if (!m.community) return null
   return (
-    <span className="community-label"><Avatar name={m.author.name} src={m.author.avatar} size="xs" /> Contributed by the community · <button onClick={() => go('#/journey/' + m.author.id)}>{m.author.name}</button></span>
+    <span className="community-label"><Avatar name={m.author.name} src={m.author.avatar} size="xs" /> Added by the community · <button onClick={() => go('#/journey/' + m.author.id)}>{m.author.name}</button></span>
   )
 }
 
@@ -137,7 +139,7 @@ function Progress({ u }: { u: UserV }) {
     <div className="progress-card">
       {u.goal ? <p className="goal"><span>Goal</span> {u.goal}</p> : null}
       <div className="stats">
-        <div className="stat"><b>Day {u.dayCount}</b><span>of the path</span></div>
+        <div className="stat"><b>Day {u.pathDay ?? u.dayCount}</b><span>of the path</span></div>
         <div className="stat"><b>{u.momentCount}</b><span>{u.momentCount === 1 ? 'moment' : 'moments'}</span></div>
         <div className="stat"><b>{u.milestonesReached}/{u.milestonesTotal}</b><span>milestones</span></div>
         <div className="stat"><b>{u.followers}</b><span>{u.followers === 1 ? 'follower' : 'followers'}</span></div>
@@ -157,7 +159,7 @@ export default function App() {
   const [me, setMe] = useState<UserV | null>(null)
   const [booted, setBooted] = useState(false)
   const [auth, setAuth] = useState<null | 'signup' | 'signin'>(null)
-  const [capture, setCapture] = useState<null | { journeyId?: string; journeyName?: string }>(null)
+  const [capture, setCapture] = useState<null | { journeyId?: string; journeyName?: string; decisionId?: string }>(null)
   const [help, setHelp] = useState<null | OppV>(null)
   const [toast, setToast] = useState('')
   const [unread, setUnread] = useState(0)
@@ -167,6 +169,13 @@ export default function App() {
   const showToast = (t: string) => { setToast(t); setTimeout(() => setToast(''), 2800) }
   const go = useCallback((h: string) => { window.location.hash = h }, [])
 
+  useEffect(() => {
+    const q = new URLSearchParams(window.location.search)
+    if (q.get('signup') === '1' || q.get('signin') === '1') {
+      setAuth(q.get('signup') === '1' ? 'signup' : 'signin')
+      window.history.replaceState(null, '', window.location.pathname + window.location.hash)
+    }
+  }, [])
   useEffect(() => {
     const onHash = () => { setRoute(parseHash()); window.scrollTo(0, 0) }
     window.addEventListener('hashchange', onHash)
@@ -192,7 +201,7 @@ export default function App() {
 
   return (
     <>
-      {!inApp && <Welcome onSignup={() => setAuth('signup')} onSignin={() => setAuth('signin')} onExplore={() => go('#/feed')} />}
+      {!inApp && <Welcome onSignup={() => { window.location.href = '/join' }} onSignin={() => setAuth('signin')} onExplore={() => go('#/feed')} />}
       {inApp && (
         <div className="shell">
           <header className="topbar">
@@ -208,7 +217,7 @@ export default function App() {
           </header>
           {route.view === 'feed' && <Feed go={go} refresh={refresh} me={me} onAuth={() => setAuth('signup')} />}
           {route.view === 'journeys' && <Journeys go={go} refresh={refresh} />}
-          {route.view === 'journey' && <Journey id={route.id} go={go} me={me} refresh={refresh} onAuth={() => setAuth('signin')} onContribute={(id, name) => requireAuth(() => setCapture({ journeyId: id, journeyName: name }))} onHelp={(o) => requireAuth(() => setHelp(o))} onChanged={() => setRefresh((x) => x + 1)} toast={showToast} setMe={setMe} />}
+          {route.view === 'journey' && <Journey id={route.id} go={go} me={me} refresh={refresh} onAuth={() => setAuth('signin')} onContribute={(id, name, decisionId) => requireAuth(() => setCapture({ journeyId: id, journeyName: name, decisionId }))} onHelp={(o) => requireAuth(() => setHelp(o))} onChanged={() => setRefresh((x) => x + 1)} toast={showToast} setMe={setMe} />}
           {route.view === 'vision' && <Vision />}
           {route.view === 'inbox' && <Inbox go={go} me={me} onAuth={() => setAuth('signin')} onRead={() => setUnread(0)} />}
           <p className="footer-note">KEEVARA · Real people, real projects, from Day 1.</p>
@@ -258,13 +267,14 @@ function AuthSheet({ mode, setMode, onClose, onDone }: { mode: 'signup' | 'signi
   const [password, setPassword] = useState('')
   const [building, setBuilding] = useState('')
   const [goal, setGoal] = useState('')
+  const [kind, setKind] = useState('')
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
   const submit = async (e: React.FormEvent) => {
     e.preventDefault()
     setBusy(true); setErr('')
     try {
-      const d = await api(mode === 'signup' ? '/api/auth/signup' : '/api/auth/signin', json(mode === 'signup' ? { name, password, building, goal } : { name, password }))
+      const d = await api(mode === 'signup' ? '/api/auth/signup' : '/api/auth/signin', json(mode === 'signup' ? { name, password, building, goal, kind } : { name, password }))
       onDone(d.user, mode === 'signup')
     } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   }
@@ -293,6 +303,12 @@ function AuthSheet({ mode, setMode, onClose, onDone }: { mode: 'signup' | 'signi
             <div className="field">
               <label htmlFor="kv-goal">Your goal (optional)</label>
               <input id="kv-goal" value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="e.g. Open my first bakery" maxLength={100} />
+            </div>
+            <div className="field">
+              <span className="label" id="kv-kind-l">I am a</span>
+              <div className="kindpick" role="radiogroup" aria-labelledby="kv-kind-l">
+                {PERSON_KINDS.map((k) => <button type="button" key={k} role="radio" aria-checked={kind === k} className={kind === k ? 'on' : ''} onClick={() => setKind(k)}>{k}</button>)}
+              </div>
             </div>
             <p className="hint">Your journey starts today, on Day 1. Every moment you capture becomes part of your path.</p>
           </>
@@ -386,68 +402,222 @@ function Journeys({ go, refresh }: { go: (h: string) => void; refresh: number })
 
 function Journey({ id, go, me, refresh, onAuth, onContribute, onHelp, onChanged, toast, setMe }: {
   id: string; go: (h: string) => void; me: UserV | null; refresh: number; onAuth: () => void
-  onContribute: (id: string, name: string) => void; onHelp: (o: OppV) => void; onChanged: () => void; toast: (t: string) => void; setMe: (u: UserV) => void
+  onContribute: (id: string, name: string, decisionId?: string) => void; onHelp: (o: OppV) => void; onChanged: () => void; toast: (t: string) => void; setMe: (u: UserV) => void
 }) {
   const [data, setData] = useState<JourneyV | null>(null)
   const [err, setErr] = useState('')
   const [edit, setEdit] = useState(false)
+  const [origin, setOrigin] = useState(false)
   const load = useCallback(() => { api('/api/journeys/' + encodeURIComponent(id)).then((d) => { setData(d); setErr('') }).catch((e) => setErr(e.message)) }, [id])
   useEffect(() => { setData(null); load() }, [load, refresh])
   if (err) return <div className="empty">{err}</div>
   if (!data) return <div className="loading">Loading journey…</div>
   const { user: u, moments, milestones, opportunities, decisions, firsts } = data
   const isMe = !!me && me.id === u.id
+  const dps = decisions ?? []
   const follow = async () => {
     if (!me) return onAuth()
     try { const d = await api('/api/follow', json({ userId: u.id, follow: !u.isFollowing })); setData({ ...data, user: d.user }) } catch (e) { toast((e as Error).message) }
   }
   const signOut = async () => { await api('/api/auth/signout', { method: 'POST' }); setMe(null as unknown as UserV); window.location.hash = ''; window.location.reload() }
+  const reload = () => { load(); onChanged() }
+  type PathItem = { t: number; day: number; m?: MomentV; d?: DecisionV }
+  const items: PathItem[] = [
+    ...moments.map((m) => ({ t: Date.parse(m.createdAt), day: m.day, m })),
+    ...dps.map((d) => ({ t: Date.parse(d.createdAt), day: d.day, d })),
+  ].sort((a, b) => a.day - b.day || a.t - b.t)
+  const newest = moments.length ? moments[moments.length - 1].id : null
+  const communityCount = moments.filter((m) => m.community).length
+  const openNext = dps.filter((d) => !d.resolvedMomentId)
   return (
     <>
-      <section className="jhead">
-        <Avatar name={u.name} src={u.avatar} size="xl" />
+      {/* 1. HEADER */}
+      <section className="jhead phead" aria-label="Profile header">
+        <div className="aperture-row">
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img className="aperture" src="/keevara-mark.png" alt="KEEVARA" width={52} height={52} />
+          <Avatar name={u.name} src={u.avatar} size="xl" />
+        </div>
         <h1 className="serif">{u.name}</h1>
+        {u.kind && <span className="kind-pill">{u.kind}</span>}
         <p className="building-big">{u.building || (isMe ? 'Add what you are building' : 'Building a journey')}</p>
         {u.bio && <p className="bio">{u.bio}</p>}
         {u.isSeed && <span className="example-tag">Example journey</span>}
+        <div className="daycounter" aria-label={'Day ' + (u.pathDay ?? u.dayCount) + ' of the path'}>
+          <span className="dc-day">Day {u.pathDay ?? u.dayCount}</span>{" "}<span className="dc-of">of the path</span>
+        </div>
+        <div className="follow-row">
+          <div className="follow-count"><b>{u.followers}</b><span>{u.followers === 1 ? 'follower' : 'followers'}</span></div>
+          <div className="follow-count"><b>{u.following}</b><span>following</span></div>
+          {!isMe && <button className={'btn ' + (u.isFollowing ? 'btn-ghost' : 'btn-gold')} onClick={follow}>{u.isFollowing ? 'Following' : 'Follow'}</button>}
+          {isMe && <button className="btn btn-ghost btn-small" onClick={() => setEdit(true)}>Edit profile</button>}
+        </div>
+        {isMe && (
+          <div className="jactions">
+            <button className="btn btn-ghost btn-small" onClick={() => go('#/inbox')}>Inbox</button>
+            <button className="btn btn-ghost btn-small" onClick={signOut}>Sign out</button>
+          </div>
+        )}
         <Progress u={u} />
         <ContributorCard u={u} />
-        <div className="jactions">
-          {!isMe && <button className={'btn btn-small ' + (u.isFollowing ? 'btn-ghost' : 'btn-gold')} onClick={follow}>{u.isFollowing ? 'Following' : 'Follow'}</button>}
-          {!isMe && <button className="btn btn-ghost btn-small" onClick={() => onContribute(u.id, u.name)}>Add a moment to this journey</button>}
-          {isMe && <button className="btn btn-ghost btn-small" onClick={() => setEdit(true)}>Edit profile</button>}
-          {isMe && <button className="btn btn-ghost btn-small" onClick={() => go('#/inbox')}>Inbox</button>}
-          {isMe && <button className="btn btn-ghost btn-small" onClick={signOut}>Sign out</button>}
-        </div>
       </section>
 
-      <Milestones items={milestones} isMe={isMe} onChanged={() => { load(); onChanged() }} toast={toast} />
+      {/* 2. ORIGIN STORY */}
+      <section className="origin" aria-label="Origin Story">
+        <div className="origin-label"><span>ORIGIN STORY</span><small>Pinned · featured</small></div>
+        {u.origin ? (
+          <div className="origin-frame">
+            <OriginMedia o={u.origin} />
+            {u.origin.caption && <p className="caption origin-cap">{u.origin.caption}</p>}
+            {isMe && <button className="btn btn-ghost btn-small origin-replace" onClick={() => setOrigin(true)}>Replace Origin Story</button>}
+          </div>
+        ) : isMe ? (
+          <div className="origin-empty">
+            <p>Your Origin Story is the headline piece of your profile: the idea, the inspiration, and what you built.</p>
+            <button className="btn btn-gold" onClick={() => setOrigin(true)}>Record your Origin Story</button>
+          </div>
+        ) : (
+          <div className="origin-empty"><p>{u.name.split(' ')[0]} has not shared an Origin Story yet.</p></div>
+        )}
+      </section>
+
+      <Milestones items={milestones} isMe={isMe} onChanged={reload} toast={toast} />
       <FirstsPath items={firsts ?? []} goal={u.goal} />
-      <DecisionPoints items={decisions ?? []} journeyId={u.id} me={me} isMe={isMe} onAuth={onAuth} onChanged={() => { load(); onChanged() }} toast={toast} />
       <Opportunities items={opportunities} isMe={isMe} isSeed={u.isSeed} onHelp={onHelp} onChanged={() => load()} toast={toast} />
 
-      <div className="section-head"><h2 className="serif">The path</h2><p>{moments.length} {moments.length === 1 ? 'moment' : 'moments'}</p></div>
-      <p className="pathnote">Every moment in order, starting at Day 1, so you can see the whole path being built.</p>
+      {/* 3 + 4. THE PATH with community moments */}
+      <div className="section-head"><h2 className="serif">The Path</h2><p>{moments.length} {moments.length === 1 ? 'moment' : 'moments'} · {communityCount} from the community</p></div>
+      <p className="pathnote">Every moment in order, from Day 1 to today. Moments added by the community sit on the path in day order.</p>
+      <div className="path-actions">
+        <button className="btn btn-gold btn-small" onClick={() => onContribute(u.id, u.name)}>{isMe ? 'Add a moment to my journey' : 'Add a moment to this journey'}</button>
+      </div>
       <ol className="timeline">
         <li className="start-marker"><div><b>Day 1 · The journey begins</b><p>Started {fmtDate(u.journeyStart)}</p></div></li>
-        {moments.map((m) => (
-          <li key={m.id} className={'titem' + (m.community ? ' community' : '')}>
-            <div className="tday">Day {m.day} <small>{fmtDate(m.createdAt)}</small></div>
-            <div className={'tcard' + (m.community ? ' community' : '')}>
-              <Media m={m} />
+        {items.map((it) => it.d ? (
+          <li key={'d' + it.d.id} className="titem decision" id={'dp-' + it.d.id}>
+            <div className="tday">Day {it.d.day} <small>What happens next</small></div>
+            <div className="tcard decision-card-wrap">
+              <span className="dp-path-label">Decision Point</span>
+              <DecisionCard d={it.d} me={me} isMe={isMe} onAuth={onAuth} onChanged={reload} toast={toast} />
+              {it.d.resolvedMomentId ? (
+                <button className="btn btn-ghost btn-small linked" onClick={() => document.getElementById('m-' + it.d!.resolvedMomentId)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>The step happened · see the moment</button>
+              ) : isMe ? (
+                <button className="btn btn-gold btn-small linked" onClick={() => onContribute(u.id, u.name, it.d!.id)}>Post what happened next</button>
+              ) : null}
+            </div>
+          </li>
+        ) : (
+          <li key={it.m!.id} id={'m-' + it.m!.id} className={'titem' + (it.m!.community ? ' community' : '')}>
+            <div className="tday">Day {it.m!.day} {it.m!.id === newest ? <span className="today-tag">Today</span> : <small>{fmtDate(it.m!.createdAt)}</small>}</div>
+            <div className={'tcard' + (it.m!.community ? ' community' : '')}>
+              <Media m={it.m!} />
               <div className="tbody">
-                {m.kind !== 'text' && m.caption && <p className="caption">{m.caption}</p>}
-                <FirstTag m={m} />
-                <MilestoneTag m={m} />
-                <CommunityLabel m={m} go={go} />
-                {m.canDelete && <button className="btn btn-ghost btn-small" style={{ alignSelf: 'flex-start' }} onClick={async () => { try { await api('/api/moments/' + m.id, { method: 'DELETE' }); load(); onChanged() } catch (e) { toast((e as Error).message) } }}>Remove</button>}
+                {it.m!.kind !== 'text' && it.m!.caption && <p className="caption">{it.m!.caption}</p>}
+                {it.m!.decisionQuestion && (
+                  <button className="decision-link" onClick={() => document.getElementById('dp-' + it.m!.decisionId)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>↳ What happened next, after the community decided: “{it.m!.decisionQuestion}”</button>
+                )}
+                <FirstTag m={it.m!} />
+                <MilestoneTag m={it.m!} />
+                <CommunityLabel m={it.m!} go={go} />
+                {it.m!.canDelete && <button className="btn btn-ghost btn-small" style={{ alignSelf: 'flex-start' }} onClick={async () => { try { await api('/api/moments/' + it.m!.id, { method: 'DELETE' }); reload() } catch (e) { toast((e as Error).message) } }}>Remove</button>}
               </div>
             </div>
           </li>
         ))}
       </ol>
       {moments.length === 0 && <div className="empty">{isMe ? 'Your path is waiting for its first moment. Tap Capture to add Day 1.' : 'No moments on this journey yet.'}</div>}
+
+      {/* 5. WHAT HAPPENS NEXT */}
+      <section className="panel next-panel" aria-label="What happens next">
+        <NextStep items={dps} openNext={openNext} isMe={isMe} onChanged={reload} toast={toast} />
+      </section>
+
+      {/* 6. THE BACK END */}
+      <section className="panel backend" aria-label="The Back End">
+        <div className="section-head"><h2 className="serif">The Back End</h2></div>
+        <p className="hint">The back end of the Origin Story, in {isMe ? 'your' : 'their'} own words.</p>
+        <h3 className="be-h">The inspiration</h3>
+        {u.inspiration ? <p className="be-text">{u.inspiration}</p> : <p className="hint">{isMe ? 'Add the inspiration behind what you are building in Edit profile.' : 'Not shared yet.'}</p>}
+        <h3 className="be-h">Where the work lives</h3>
+        {u.links && u.links.length > 0 ? (
+          <ul className="be-links">{u.links.map((l) => <li key={l.url}><a className="btn btn-ghost btn-small" href={l.url} target="_blank" rel="noopener noreferrer">{l.label} ↗</a></li>)}</ul>
+        ) : <p className="hint">{isMe ? 'Add links to your product or page in Edit profile.' : 'No links shared yet.'}</p>}
+        {isMe && <button className="btn btn-ghost btn-small" style={{ marginTop: 10 }} onClick={() => setEdit(true)}>Edit the Back End</button>}
+      </section>
+
       {edit && isMe && <EditSheet u={u} onClose={() => setEdit(false)} onDone={(nu) => { setEdit(false); setData({ ...data, user: nu }); setMe(nu) }} />}
+      {origin && isMe && <OriginSheet has={!!u.origin} onClose={() => setOrigin(false)} onDone={() => { setOrigin(false); reload(); toast('Origin Story saved') }} />}
+    </>
+  )
+}
+
+function OriginMedia({ o }: { o: { media: string; caption: string } }) {
+  const [playing, setPlaying] = useState(false)
+  const vid = useRef<HTMLVideoElement>(null)
+  const isVideo = o.media.startsWith('/api/media/')
+  return (
+    <div className="media vertical origin-media">
+      {isVideo ? <video ref={vid} src={o.media} playsInline controls={playing} preload="metadata" onEnded={() => setPlaying(false)} /> : <img src={o.media} alt={o.caption || 'Origin Story'} />}
+      <span className="kind-badge origin-badge">Origin Story · Clipper</span>
+      {!playing && <button className="playbtn" aria-label="Play Origin Story" onClick={() => { setPlaying(true); if (vid.current) vid.current.play().catch(() => undefined) }}>{I.play}</button>}
+      {!isVideo && <div className={'clip-progress' + (playing ? ' playing' : '')}><i onAnimationEnd={() => setPlaying(false)} /></div>}
+    </div>
+  )
+}
+
+function OriginSheet({ has, onClose, onDone }: { has: boolean; onClose: () => void; onDone: () => void }) {
+  const [file, setFile] = useState<File | null>(null)
+  const [preview, setPreview] = useState('')
+  const [caption, setCaption] = useState('')
+  const [err, setErr] = useState('')
+  const [busy, setBusy] = useState(false)
+  const rec = useRef<HTMLInputElement>(null)
+  const up = useRef<HTMLInputElement>(null)
+  const pick = (f: File | undefined) => { if (!f) return; setFile(f); setPreview(URL.createObjectURL(f)); setErr('') }
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!file) { setErr('Record or upload your Origin Story Clipper'); return }
+    if (file.size > 25 * 1024 * 1024) { setErr('That Clipper is too large (25 MB max). Try a shorter clip.'); return }
+    setBusy(true); setErr('')
+    try { const fd = new FormData(); fd.set('file', file); fd.set('caption', caption); await api('/api/me/origin', { method: 'POST', body: fd }); onDone() } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
+  }
+  return (
+    <div className="overlay" onClick={onClose}>
+      <form className="sheet" onClick={(e) => e.stopPropagation()} onSubmit={save} aria-label="Origin Story">
+        <div className="sheet-head"><h2 className="serif">{has ? 'Replace your Origin Story' : 'Record your Origin Story'}</h2><button type="button" className="iconbtn" aria-label="Close" onClick={onClose}>{I.close}</button></div>
+        <p className="hint" style={{ marginBottom: 10 }}>One cinematic Clipper: the idea, the inspiration, and what you built. Up to 25 MB.</p>
+        <div className="jactions" style={{ marginBottom: 10 }}>
+          <button type="button" className="btn btn-gold" onClick={() => rec.current?.click()}>Record</button>
+          <button type="button" className="btn btn-ghost" onClick={() => up.current?.click()}>Upload video</button>
+        </div>
+        <input ref={rec} className="hidden-input" type="file" accept="video/*" capture="user" aria-label="Record Origin Story" onChange={(e) => pick(e.target.files?.[0])} />
+        <input ref={up} className="hidden-input" type="file" accept="video/*" aria-label="Upload Origin Story" onChange={(e) => pick(e.target.files?.[0])} />
+        {preview && <div className="preview"><video src={preview} controls playsInline /></div>}
+        <div className="field"><label htmlFor="os-cap">Tell it in a line (optional)</label><textarea id="os-cap" value={caption} onChange={(e) => setCaption(e.target.value)} maxLength={500} placeholder="The idea, the inspiration, and what I built" /></div>
+        {err && <p className="error" role="alert">{err}</p>}
+        <button className="btn btn-gold btn-block" disabled={busy}>{busy ? 'Saving…' : 'Pin to my profile'}</button>
+      </form>
+    </div>
+  )
+}
+
+function NextStep({ items, openNext, isMe, onChanged, toast }: { items: DecisionV[]; openNext: DecisionV[]; isMe: boolean; onChanged: () => void; toast: (t: string) => void }) {
+  const [adding, setAdding] = useState(false)
+  const latest = openNext.length ? openNext[openNext.length - 1] : null
+  const leader = (d: DecisionV) => { const top = [...d.options].sort((a, b) => b.votes - a.votes)[0]; return d.totalVotes && top ? top.label : null }
+  return (
+    <>
+      <div className="section-head"><h2 className="serif">What Happens Next</h2>{isMe && <button className="btn btn-ghost btn-small" onClick={() => setAdding((x) => !x)}>{adding ? 'Cancel' : 'Ask the community'}</button>}</div>
+      <p className="hint" style={{ marginBottom: 8 }}>The next step of the journey, posed as a question. The community votes, the decision is shown on the path, and when the step happens it lands on the path as the next moment. The creator keeps the final say.</p>
+      {adding && isMe && <DecisionForm onDone={() => { setAdding(false); onChanged() }} toast={toast} />}
+      {latest ? (
+        <div className="next-now">
+          <span className="dp-path-label">Next step · Day {latest.day}</span>
+          <p className="dp-q">{latest.question}</p>
+          <p className="meta">{latest.totalVotes} {latest.totalVotes === 1 ? 'vote' : 'votes'}{leader(latest) ? ' · Community leaning: ' + leader(latest) : ''} · {latest.open ? 'Voting open' : 'Voting closed'}</p>
+          <button className="btn btn-ghost btn-small" onClick={() => document.getElementById('dp-' + latest.id)?.scrollIntoView({ behavior: 'smooth', block: 'center' })}>See it on the path</button>
+        </div>
+      ) : !adding && <p className="hint">{items.length ? 'Every next step so far has happened and is on the path.' : isMe ? 'Ask the community what your next step should be.' : 'No next step has been asked yet.'}</p>}
     </>
   )
 }
@@ -572,6 +742,9 @@ function EditSheet({ u, onClose, onDone }: { u: UserV; onClose: () => void; onDo
   const [bio, setBio] = useState(u.bio || '')
   const [building, setBuilding] = useState(u.building)
   const [goal, setGoal] = useState(u.goal)
+  const [kind, setKind] = useState(u.kind || '')
+  const [inspiration, setInspiration] = useState(u.inspiration || '')
+  const [links, setLinks] = useState<{ label: string; url: string }[]>(u.links && u.links.length ? u.links : [{ label: '', url: '' }])
   const [avatar, setAvatar] = useState<string | null>(u.avatar)
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
@@ -584,7 +757,7 @@ function EditSheet({ u, onClose, onDone }: { u: UserV; onClose: () => void; onDo
   const removePhoto = async () => { try { const d = await api('/api/me/avatar', { method: 'DELETE' }); setAvatar(d.user.avatar) } catch (e) { setErr((e as Error).message) } }
   const save = async (e: React.FormEvent) => {
     e.preventDefault(); setBusy(true); setErr('')
-    try { const d = await api('/api/me', json({ name, bio, building, goal }, 'PATCH')); onDone(d.user) } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
+    try { const d = await api('/api/me', json({ name, bio, building, goal, kind, inspiration, links: links.filter((l) => l.url.trim()) }, 'PATCH')); onDone(d.user) } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
   }
   return (
     <div className="overlay" onClick={onClose}>
@@ -601,7 +774,24 @@ function EditSheet({ u, onClose, onDone }: { u: UserV; onClose: () => void; onDo
         <div className="field"><label htmlFor="kv-en">Name</label><input id="kv-en" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoCapitalize="words" autoCorrect="off" spellCheck={false} /></div>
         <div className="field"><label htmlFor="kv-ebio">Short bio</label><textarea id="kv-ebio" value={bio} onChange={(e) => setBio(e.target.value)} maxLength={240} placeholder="A few words about you" style={{ minHeight: 80 }} /></div>
         <div className="field"><label htmlFor="kv-eb">What are you building?</label><input id="kv-eb" value={building} onChange={(e) => setBuilding(e.target.value)} maxLength={120} /></div>
+        <div className="field">
+          <span className="label" id="kv-ekind-l">I am a</span>
+          <div className="kindpick" role="radiogroup" aria-labelledby="kv-ekind-l">
+            {PERSON_KINDS.map((k) => <button type="button" key={k} role="radio" aria-checked={kind === k} className={kind === k ? 'on' : ''} onClick={() => setKind(kind === k ? '' : k)}>{k}</button>)}
+          </div>
+        </div>
         <div className="field"><label htmlFor="kv-eg">Your journey goal</label><input id="kv-eg" value={goal} onChange={(e) => setGoal(e.target.value)} maxLength={100} placeholder="e.g. Open my first bakery" /></div>
+        <div className="field"><label htmlFor="kv-einsp">The inspiration behind what you are building (The Back End)</label><textarea id="kv-einsp" value={inspiration} onChange={(e) => setInspiration(e.target.value)} maxLength={600} placeholder="In your own words" style={{ minHeight: 80 }} /></div>
+        <div className="field">
+          <span className="label">Where the work lives (product or page links, up to 5)</span>
+          {links.map((l, i) => (
+            <div className="link-row" key={i}>
+              <input aria-label={'Link ' + (i + 1) + ' name'} value={l.label} onChange={(e) => setLinks(links.map((x, k) => (k === i ? { ...x, label: e.target.value } : x)))} maxLength={60} placeholder="Name, e.g. My bakery" />
+              <input aria-label={'Link ' + (i + 1) + ' address'} value={l.url} onChange={(e) => setLinks(links.map((x, k) => (k === i ? { ...x, url: e.target.value } : x)))} maxLength={300} placeholder="https://" inputMode="url" autoCapitalize="off" />
+            </div>
+          ))}
+          {links.length < 5 && <button type="button" className="btn btn-ghost btn-small" style={{ alignSelf: 'flex-start' }} onClick={() => setLinks([...links, { label: '', url: '' }])}>Add a link</button>}
+        </div>
         {err && <p className="error" role="alert">{err}</p>}
         <button className="btn btn-gold btn-block" disabled={busy}>Save profile</button>
       </form>
@@ -609,7 +799,7 @@ function EditSheet({ u, onClose, onDone }: { u: UserV; onClose: () => void; onDo
   )
 }
 
-function CaptureSheet({ me, target, onClose, onDone }: { me: UserV; target: { journeyId?: string; journeyName?: string }; onClose: () => void; onDone: (journeyId: string) => void }) {
+function CaptureSheet({ me, target, onClose, onDone }: { me: UserV; target: { journeyId?: string; journeyName?: string; decisionId?: string }; onClose: () => void; onDone: (journeyId: string) => void }) {
   const community = !!target.journeyId && target.journeyId !== me.id
   const journeyId = community ? target.journeyId! : me.id
   const [kind, setKind] = useState<Kind>('clipper')
@@ -618,6 +808,8 @@ function CaptureSheet({ me, target, onClose, onDone }: { me: UserV; target: { jo
   const [preview, setPreview] = useState<string>('')
   const [milestoneId, setMilestoneId] = useState('')
   const [firstType, setFirstType] = useState('')
+  const [decisionId, setDecisionId] = useState(target.decisionId ?? '')
+  const [openDecisions, setOpenDecisions] = useState<DecisionV[]>([])
   const [milestones, setMilestones] = useState<MilestoneV[]>([])
   const [err, setErr] = useState('')
   const [busy, setBusy] = useState(false)
@@ -631,6 +823,10 @@ function CaptureSheet({ me, target, onClose, onDone }: { me: UserV; target: { jo
   const [recording, setRecording] = useState(false)
   const [recSecs, setRecSecs] = useState(0)
 
+  useEffect(() => {
+    if (!community) api('/api/journeys/' + me.id).then((d: JourneyV) => setOpenDecisions((d.decisions ?? []).filter((x) => !x.resolvedMomentId))).catch(() => undefined)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [community, me.id])
   useEffect(() => {
     if (!community) api('/api/journeys/' + me.id).then((d: JourneyV) => setMilestones(d.milestones.filter((m) => !m.reached))).catch(() => undefined)
   }, [community, me.id])
@@ -681,6 +877,7 @@ function CaptureSheet({ me, target, onClose, onDone }: { me: UserV; target: { jo
       if (file && kind !== 'text') fd.set('file', file)
       if (milestoneId && !community) fd.set('milestoneId', milestoneId)
       if (firstType && !community) fd.set('firstType', firstType)
+      if (decisionId && !community) fd.set('decisionId', decisionId)
       await api('/api/moments', { method: 'POST', body: fd })
       onDone(journeyId)
     } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
@@ -690,7 +887,7 @@ function CaptureSheet({ me, target, onClose, onDone }: { me: UserV; target: { jo
     <div className="overlay" onClick={onClose}>
       <form className="sheet" onClick={(e) => e.stopPropagation()} onSubmit={submit} aria-label="Capture a moment">
         <div className="sheet-head"><h2 className="serif">{community ? 'Document this journey' : 'Capture a moment'}</h2><button type="button" className="iconbtn" aria-label="Close" onClick={onClose}>{I.close}</button></div>
-        {community && <p className="target-note">Adding to {target.journeyName}’s journey. It will be labeled “Contributed by the community”.</p>}
+        {community && <p className="target-note">Adding to {target.journeyName}’s journey. It will be labeled “Added by the community”.</p>}
         <div className="seg" role="tablist">
           <button type="button" role="tab" aria-selected={kind === 'clipper'} className={kind === 'clipper' ? 'on' : ''} onClick={() => { setKind('clipper'); setFile(null); setPreview('') }}>{I.video}Clipper</button>
           <button type="button" role="tab" aria-selected={kind === 'photo'} className={kind === 'photo' ? 'on' : ''} onClick={() => { setKind('photo'); setFile(null); setPreview('') }}>{I.photo}Photo</button>
@@ -745,6 +942,15 @@ function CaptureSheet({ me, target, onClose, onDone }: { me: UserV; target: { jo
           </div>
         )}
         {err && <p className="error" role="alert">{err}</p>}
+        {!community && openDecisions.length > 0 && (
+          <div className="field">
+            <label htmlFor="kv-dec">Is this what happened next after a decision? (optional)</label>
+            <select id="kv-dec" value={decisionId} onChange={(e) => setDecisionId(e.target.value)}>
+              <option value="">No, a new moment</option>
+              {openDecisions.map((d) => <option key={d.id} value={d.id}>{d.question}</option>)}
+            </select>
+          </div>
+        )}
         <button className="btn btn-gold btn-block" disabled={busy || recording}>{busy ? 'Posting…' : community ? 'Add to their journey' : 'Add to my journey'}</button>
       </form>
     </div>
