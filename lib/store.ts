@@ -8,7 +8,7 @@ export class AppError extends Error { status: number; constructor(msg: string, s
 export type MomentKind = 'clipper' | 'photo' | 'text'
 export interface User {
   id: string; name: string; nameKey: string; building: string; passHash: string | null; salt: string | null
-  journeyStart: string; createdAt: string; isSeed: boolean; hue: number; goal?: string
+  journeyStart: string; createdAt: string; isSeed: boolean; hue: number; goal?: string; bio?: string; avatar?: string | null
 }
 export interface Moment {
   id: string; journeyUserId: string; authorId: string; kind: MomentKind; caption: string
@@ -141,6 +141,10 @@ function addSeedFeatures(s: State) {
     const mom = s.moments.find((x) => x.journeyUserId === 'seed-' + f.journey && x.day === f.day && x.isSeed && !x.community)
     if (mom && !mom.firstType) mom.firstType = f.first
   }
+  for (const key of ['maya', 'sam', 'imani', 'lena', 'theo']) {
+    const su = s.users.find((x) => x.id === 'seed-' + key)
+    if (su && !su.avatar) su.avatar = '/avatars/' + key + '.svg'
+  }
   s.featuresSeeded = true
 }
 
@@ -222,7 +226,7 @@ export function dayCount(u: User, now = Date.now()) {
 export function publicUser(s: State, u: User, viewerId: string | null) {
   const moments = s.moments.filter((m) => m.journeyUserId === u.id && visible(m))
   return {
-    id: u.id, name: u.name, building: u.building, goal: u.goal ?? '', dayCount: dayCount(u),
+    id: u.id, name: u.name, building: u.building, goal: u.goal ?? '', bio: u.bio ?? '', avatar: u.avatar ?? null, dayCount: dayCount(u),
     milestonesTotal: s.milestones.filter((x) => x.userId === u.id && visible(x)).length,
     milestonesReached: s.milestones.filter((x) => x.userId === u.id && visible(x) && x.reachedDay != null).length,
     openOpportunities: s.opportunities.filter((x) => x.userId === u.id && x.open && visible(x)).length,
@@ -257,8 +261,8 @@ export function momentView(s: State, m: Moment, viewerId: string | null) {
     community: m.community, isSeed: m.isSeed,
     firstType: m.firstType ?? null,
     milestone: m.milestoneId ? (s.milestones.find((x) => x.id === m.milestoneId && x.reachedMomentId === m.id)?.title ?? null) : null,
-    journey: { id: owner.id, name: owner.name, building: owner.building, hue: owner.hue, dayCount: dayCount(owner) },
-    author: { id: author.id, name: author.name, hue: author.hue },
+    journey: { id: owner.id, name: owner.name, building: owner.building, hue: owner.hue, avatar: owner.avatar ?? null, dayCount: dayCount(owner) },
+    author: { id: author.id, name: author.name, hue: author.hue, avatar: author.avatar ?? null },
     canDelete: !!viewerId && (viewerId === m.authorId || viewerId === m.journeyUserId) && !m.isSeed,
   }
 }
@@ -298,9 +302,10 @@ function decisionView(s: State, d: Decision, viewerId: string | null, ownerView:
     id: d.id, question: d.question, closesAt: d.closesAt, open: decisionOpen(d), createdAt: d.createdAt, isSeed: d.isSeed,
     options: d.options.map((label, i) => ({ label, votes: votes.filter((v) => v.option === i).length })),
     totalVotes: votes.length, myVote: mine ? mine.option : null,
+    voters: votes.slice(-8).map((v) => { const a = s.users.find((u) => u.id === v.userId)!; return { id: a.id, name: a.name, avatar: a.avatar ?? null } }),
     suggestions: s.suggestions.filter((x) => x.decisionId === d.id && visibleUser(s, x.userId)).sort((a, b) => Date.parse(a.createdAt) - Date.parse(b.createdAt)).map((x) => {
       const a = s.users.find((u) => u.id === x.userId)!
-      return { id: x.id, text: x.text, createdAt: x.createdAt, author: { id: a.id, name: a.name } }
+      return { id: x.id, text: x.text, createdAt: x.createdAt, author: { id: a.id, name: a.name, avatar: a.avatar ?? null } }
     }),
     isOwner: ownerView,
   }
@@ -359,12 +364,20 @@ export async function me(viewerId: string | null) {
   return u ? publicUser(s, u, viewerId) : null
 }
 
-export function updateProfile(userId: string, input: { building?: unknown; goal?: unknown }) {
+export function updateProfile(userId: string, input: { building?: unknown; goal?: unknown; bio?: unknown; name?: unknown; avatar?: string | null }) {
   return write((s) => {
     const u = s.users.find((x) => x.id === userId)
     if (!u) throw new AppError('Please sign in', 401)
     if (input.building !== undefined) u.building = cleanText(input.building, 120)
     if (input.goal !== undefined) u.goal = cleanText(input.goal, 100)
+    if (input.bio !== undefined) u.bio = typeof input.bio === 'string' ? input.bio.replace(/[ \t]+/g, ' ').trim().slice(0, 240) : ''
+    if (input.avatar !== undefined) u.avatar = input.avatar
+    if (input.name !== undefined) {
+      const name = cleanName(input.name)
+      if (s.users.some((x) => x.id !== userId && x.nameKey === nameKey(name) && (!x.isSeed || !hideSeed()))) throw new AppError('That name is already on KEEVARA.', 409)
+      u.name = name
+      u.nameKey = nameKey(name)
+    }
     return publicUser(s, u, userId)
   })
 }
@@ -432,7 +445,7 @@ export async function inbox(userId: string) {
   return s.helpNotes.filter((h) => h.toUserId === userId).sort((a, b) => Date.parse(b.createdAt) - Date.parse(a.createdAt)).map((h) => {
     const from = s.users.find((u) => u.id === h.fromUserId)
     const o = s.opportunities.find((x) => x.id === h.opportunityId)
-    return { id: h.id, note: h.note, createdAt: h.createdAt, read: h.read, from: from ? { id: from.id, name: from.name, building: from.building } : null, opportunity: o ? { id: o.id, kind: o.kind, text: o.text } : null }
+    return { id: h.id, note: h.note, createdAt: h.createdAt, read: h.read, from: from ? { id: from.id, name: from.name, building: from.building, avatar: from.avatar ?? null } : null, opportunity: o ? { id: o.id, kind: o.kind, text: o.text } : null }
   })
 }
 export function markInboxRead(userId: string) {

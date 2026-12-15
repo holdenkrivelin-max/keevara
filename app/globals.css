@@ -320,3 +320,29 @@ a { color: var(--gold-light); }
 .road li b { font-size: 16px; }
 .road li span { font-size: 12px; font-weight: 700; color: #1d2a12; background: linear-gradient(180deg, #f4d68d, #d9a94c); border-radius: 999px; padding: 4px 10px; white-space: nowrap; }
 .road li.future span { background: none; color: var(--muted); border: 1px solid var(--line); }
+
+/* ---------- avatars: circle crop with gold arch ring ---------- */
+.av { display: inline-flex; flex: 0 0 auto; align-items: center; justify-content: center; border-radius: 50%; padding: 2.5px; background: linear-gradient(180deg, #fbe9b8 0%, #e3b95f 50%, #b98a36 100%); box-shadow: 0 0 14px rgba(227, 185, 95, 0.28); vertical-align: middle; }
+.av-in { display: flex; align-items: center; justify-content: center; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; border: 2px solid #0a2419; background: radial-gradient(80% 70% at 50% 25%, #2a6147, #0d2f21 75%); }
+.av img { width: 100%; height: 100%; object-fit: cover; display: block; border-radius: 50%; }
+.av-init { font-weight: 750; color: var(--gold-light); letter-spacing: 0.02em; }
+.av-xs { width: 26px; height: 26px; padding: 1.5px; } .av-xs .av-in { border-width: 1.5px; } .av-xs .av-init { font-size: 12px; }
+.av-sm { width: 36px; height: 36px; padding: 2px; } .av-sm .av-init { font-size: 13px; }
+.av-md { width: 46px; height: 46px; } .av-md .av-init { font-size: 15px; }
+.av-nav { width: 28px; height: 28px; padding: 2px; } .av-nav .av-in { border-width: 1.5px; } .av-nav .av-init { font-size: 12px; }
+.av-chip { width: 72px; height: 84px; border-radius: 36px 36px 14px 14px; padding: 3px; }
+.av-chip .av-in { border-radius: 34px 34px 11px 11px; }
+.av-chip img { border-radius: 0; }
+.av-chip .av-init { font-size: 22px; }
+.av-xl { width: 124px; height: 140px; border-radius: 62px 62px 22px 22px; padding: 4px; box-shadow: 0 0 44px rgba(227, 185, 95, 0.35); }
+.av-xl .av-in { border-radius: 58px 58px 18px 18px; border-width: 3px; }
+.av-xl img { border-radius: 0; }
+.av-xl .av-init { font-size: 40px; }
+.community-label .av { margin-right: 2px; }
+.dp-sugg li { display: flex; align-items: flex-start; gap: 6px; }
+.voters { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.note-head { gap: 10px; }
+.note-head .namelink { flex: 1 1 auto; }
+.bio { font-size: 15px; color: var(--muted); max-width: 440px; overflow-wrap: anywhere; white-space: pre-wrap; }
+.avatar-edit { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+.avatar-edit-actions { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }

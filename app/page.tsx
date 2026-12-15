@@ -3,7 +3,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 
 type Kind = 'clipper' | 'photo' | 'text'
 interface UserV {
-  id: string; name: string; building: string; goal: string; dayCount: number; journeyStart: string; isSeed: boolean; hue: number
+  id: string; name: string; building: string; goal: string; bio: string; avatar: string | null; dayCount: number; journeyStart: string; isSeed: boolean; hue: number
   momentCount: number; followers: number; following: number; isFollowing: boolean; isMe: boolean
   contributor: { count: number; communityMoments: number; votes: number; suggestions: number; helpOffers: number; badges: string[] }
   milestonesTotal: number; milestonesReached: number; openOpportunities: number
@@ -11,16 +11,16 @@ interface UserV {
 interface MomentV {
   id: string; kind: Kind; caption: string; media: string | null; poster: string | null; day: number; createdAt: string
   community: boolean; isSeed: boolean; milestone: string | null; firstType: string | null; canDelete: boolean
-  journey: { id: string; name: string; building: string; hue: number; dayCount: number }
-  author: { id: string; name: string; hue: number }
+  journey: { id: string; name: string; building: string; hue: number; avatar: string | null; dayCount: number }
+  author: { id: string; name: string; hue: number; avatar: string | null }
 }
 interface MilestoneV { id: string; title: string; reached: boolean; reachedDay: number | null; reachedMomentId: string | null }
 interface OppV { id: string; userId: string; kind: string; text: string; open: boolean; createdAt: string; helpCount: number }
 interface JourneyV { user: UserV; moments: MomentV[]; milestones: MilestoneV[]; opportunities: OppV[]; decisions: DecisionV[]; firsts: FirstV[] }
-interface DecisionV { id: string; question: string; closesAt: string | null; open: boolean; createdAt: string; isSeed: boolean; options: { label: string; votes: number }[]; totalVotes: number; myVote: number | null; suggestions: { id: string; text: string; createdAt: string; author: { id: string; name: string } }[]; isOwner: boolean }
+interface DecisionV { id: string; question: string; closesAt: string | null; open: boolean; createdAt: string; isSeed: boolean; options: { label: string; votes: number }[]; totalVotes: number; myVote: number | null; suggestions: { id: string; text: string; createdAt: string; author: { id: string; name: string; avatar: string | null } }[]; voters: { id: string; name: string; avatar: string | null }[]; isOwner: boolean }
 interface FirstV { type: string; reached: boolean; day: number | null; momentId: string | null }
 const FIRST_TYPES = ['First idea', 'First attempt', 'First prototype', 'First website', 'First app', 'First customer', 'First breakthrough', 'Funding', 'Partnership', 'Launch']
-interface InboxNote { id: string; note: string; createdAt: string; read: boolean; from: { id: string; name: string; building: string } | null; opportunity: { id: string; kind: string; text: string } | null }
+interface InboxNote { id: string; note: string; createdAt: string; read: boolean; from: { id: string; name: string; building: string; avatar: string | null } | null; opportunity: { id: string; kind: string; text: string } | null }
 
 const OPP_LABEL: Record<string, string> = { collaborators: 'Collaborators', mentors: 'Mentors', customers: 'Early customers', feedback: 'Feedback', gig: 'A gig' }
 
@@ -31,6 +31,13 @@ async function api(url: string, opts?: RequestInit) {
   return data
 }
 const json = (body: unknown, method = 'POST'): RequestInit => ({ method, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) })
+function Avatar({ name, src, size = 'md' }: { name: string; src?: string | null; size?: 'xs' | 'sm' | 'md' | 'lg' | 'xl' | 'chip' | 'nav' }) {
+  return (
+    <span className={'av av-' + size} aria-hidden="true">
+      <span className="av-in">{src ? <img src={src} alt="" loading="lazy" /> : <span className="av-init">{initials(name || '?')}</span>}</span>
+    </span>
+  )
+}
 const initials = (n: string) => n.split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]!.toUpperCase()).join('')
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' })
 
@@ -113,7 +120,7 @@ function Media({ m }: { m: MomentV }) {
 function CommunityLabel({ m, go }: { m: MomentV; go: (r: string) => void }) {
   if (!m.community) return null
   return (
-    <span className="community-label">Contributed by the community · <button onClick={() => go('#/journey/' + m.author.id)}>{m.author.name}</button></span>
+    <span className="community-label"><Avatar name={m.author.name} src={m.author.avatar} size="xs" /> Contributed by the community · <button onClick={() => go('#/journey/' + m.author.id)}>{m.author.name}</button></span>
   )
 }
 
@@ -213,7 +220,7 @@ export default function App() {
             <button className={route.view === 'feed' ? 'active' : ''} onClick={() => go('#/feed')}>{I.home}<span>Home</span></button>
             <button className={route.view === 'journeys' ? 'active' : ''} onClick={() => go('#/journeys')}>{I.path}<span>Journeys</span></button>
             <button className="capture-btn" aria-label="Capture a moment" onClick={() => requireAuth(() => setCapture({}))}>{I.plus}<span>Capture</span></button>
-            <button className={route.view === 'journey' && !!me && route.id === me.id ? 'active' : ''} onClick={() => requireAuth(() => me && go('#/journey/' + me.id))}>{I.user}<span>{me ? 'Profile' : 'Join'}</span></button>
+            <button className={route.view === 'journey' && !!me && route.id === me.id ? 'active' : ''} onClick={() => requireAuth(() => me && go('#/journey/' + me.id))}>{me ? <Avatar name={me.name} src={me.avatar} size="nav" /> : I.user}<span>{me ? 'Profile' : 'Join'}</span></button>
           </div>
         </nav>
       )}
@@ -312,7 +319,7 @@ function Feed({ go, refresh, me, onAuth }: { go: (h: string) => void; refresh: n
       <div className="jstrip">
         {journeys.map((j) => (
           <button key={j.id} className="jchip" onClick={() => go('#/journey/' + j.id)}>
-            <span className="chip-arch">{initials(j.name)}</span>
+            <Avatar name={j.name} src={j.avatar} size="chip" />
             <span className="chip-name">{j.name}</span>
             <span className="chip-day">Day {j.dayCount}</span>
           </button>
@@ -330,7 +337,7 @@ function FeedCard({ m, go }: { m: MomentV; go: (h: string) => void }) {
   return (
     <article className="card">
       <div className="card-head">
-        <span className="avatar" aria-hidden="true">{initials(m.journey.name)}</span>
+        <Avatar name={m.journey.name} src={m.journey.avatar} />
         <div className="card-who">
           <button className="namelink" onClick={() => go('#/journey/' + m.journey.id)}>
             <span className="nm">{m.journey.name}</span>
@@ -364,7 +371,7 @@ function Journeys({ go, refresh }: { go: (h: string) => void; refresh: number })
       <div className="jlist">
         {list?.map((j) => (
           <button key={j.id} className="jrow" onClick={() => go('#/journey/' + j.id)}>
-            <span className="avatar" aria-hidden="true">{initials(j.name)}</span>
+            <Avatar name={j.name} src={j.avatar} />
             <span className="info">
               <b>{j.name}</b>
               <span>{j.building || 'Building a journey'}</span>
@@ -398,9 +405,10 @@ function Journey({ id, go, me, refresh, onAuth, onContribute, onHelp, onChanged,
   return (
     <>
       <section className="jhead">
-        <div className="big-arch" aria-hidden="true">{initials(u.name)}</div>
+        <Avatar name={u.name} src={u.avatar} size="xl" />
         <h1 className="serif">{u.name}</h1>
         <p className="building-big">{u.building || (isMe ? 'Add what you are building' : 'Building a journey')}</p>
+        {u.bio && <p className="bio">{u.bio}</p>}
         {u.isSeed && <span className="example-tag">Example journey</span>}
         <Progress u={u} />
         <ContributorCard u={u} />
@@ -547,7 +555,7 @@ function Inbox({ go, me, onAuth, onRead }: { go: (h: string) => void; me: UserV 
         {notes?.map((n) => (
           <div key={n.id} className="note">
             <div className="note-head">
-              {n.from ? <button className="namelink" onClick={() => go('#/journey/' + n.from!.id)}><span className="nm">{n.from.name}</span><span className="bd">{n.from.building}</span></button> : <span>Someone</span>}
+              {n.from ? <><Avatar name={n.from.name} src={n.from.avatar} size="sm" /><button className="namelink" onClick={() => go('#/journey/' + n.from!.id)}><span className="nm">{n.from.name}</span><span className="bd">{n.from.building}</span></button></> : <span>Someone</span>}
               <span className="meta">{fmtDate(n.createdAt)}</span>
             </div>
             {n.opportunity && <span className="opp-kind">{OPP_LABEL[n.opportunity.kind] ?? n.opportunity.kind}: {n.opportunity.text}</span>}
@@ -560,18 +568,42 @@ function Inbox({ go, me, onAuth, onRead }: { go: (h: string) => void; me: UserV 
 }
 
 function EditSheet({ u, onClose, onDone }: { u: UserV; onClose: () => void; onDone: (u: UserV) => void }) {
+  const [name, setName] = useState(u.name)
+  const [bio, setBio] = useState(u.bio || '')
   const [building, setBuilding] = useState(u.building)
   const [goal, setGoal] = useState(u.goal)
+  const [avatar, setAvatar] = useState<string | null>(u.avatar)
   const [err, setErr] = useState('')
-  const save = async (e: React.FormEvent) => { e.preventDefault(); try { const d = await api('/api/me', json({ building, goal }, 'PATCH')); onDone(d.user) } catch (e) { setErr((e as Error).message) } }
+  const [busy, setBusy] = useState(false)
+  const fileRef = useRef<HTMLInputElement>(null)
+  const upload = async (f: File | undefined) => {
+    if (!f) return
+    setBusy(true); setErr('')
+    try { const fd = new FormData(); fd.set('file', f); const d = await api('/api/me/avatar', { method: 'POST', body: fd }); setAvatar(d.user.avatar) } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
+  }
+  const removePhoto = async () => { try { const d = await api('/api/me/avatar', { method: 'DELETE' }); setAvatar(d.user.avatar) } catch (e) { setErr((e as Error).message) } }
+  const save = async (e: React.FormEvent) => {
+    e.preventDefault(); setBusy(true); setErr('')
+    try { const d = await api('/api/me', json({ name, bio, building, goal }, 'PATCH')); onDone(d.user) } catch (e) { setErr((e as Error).message) } finally { setBusy(false) }
+  }
   return (
     <div className="overlay" onClick={onClose}>
       <form className="sheet" onClick={(e) => e.stopPropagation()} onSubmit={save} aria-label="Edit profile">
         <div className="sheet-head"><h2 className="serif">Edit profile</h2><button type="button" className="iconbtn" aria-label="Close" onClick={onClose}>{I.close}</button></div>
+        <div className="avatar-edit">
+          <Avatar name={name || u.name} src={avatar} size="xl" />
+          <div className="avatar-edit-actions">
+            <button type="button" className="btn btn-gold btn-small" onClick={() => fileRef.current?.click()} disabled={busy}>{avatar ? 'Change photo' : 'Upload photo'}</button>
+            {avatar && <button type="button" className="btn btn-ghost btn-small" onClick={removePhoto}>Remove photo</button>}
+            <input ref={fileRef} className="hidden-input" type="file" accept="image/*" aria-label="Avatar photo" onChange={(e) => upload(e.target.files?.[0])} />
+          </div>
+        </div>
+        <div className="field"><label htmlFor="kv-en">Name</label><input id="kv-en" value={name} onChange={(e) => setName(e.target.value)} maxLength={40} autoCapitalize="words" autoCorrect="off" spellCheck={false} /></div>
+        <div className="field"><label htmlFor="kv-ebio">Short bio</label><textarea id="kv-ebio" value={bio} onChange={(e) => setBio(e.target.value)} maxLength={240} placeholder="A few words about you" style={{ minHeight: 80 }} /></div>
         <div className="field"><label htmlFor="kv-eb">What are you building?</label><input id="kv-eb" value={building} onChange={(e) => setBuilding(e.target.value)} maxLength={120} /></div>
-        <div className="field"><label htmlFor="kv-eg">Your goal</label><input id="kv-eg" value={goal} onChange={(e) => setGoal(e.target.value)} maxLength={100} placeholder="e.g. Open my first bakery" /></div>
-        {err && <p className="error">{err}</p>}
-        <button className="btn btn-gold btn-block">Save</button>
+        <div className="field"><label htmlFor="kv-eg">Your journey goal</label><input id="kv-eg" value={goal} onChange={(e) => setGoal(e.target.value)} maxLength={100} placeholder="e.g. Open my first bakery" /></div>
+        {err && <p className="error" role="alert">{err}</p>}
+        <button className="btn btn-gold btn-block" disabled={busy}>Save profile</button>
       </form>
     </div>
   )
@@ -815,9 +847,10 @@ function DecisionCard({ d, me, isMe, onAuth, onChanged, toast }: { d: DecisionV;
           )
         })}
       </div>
+      {d.voters && d.voters.length > 0 && <div className="voters" aria-label="Voters">{d.voters.map((v) => <Avatar key={v.id} name={v.name} src={v.avatar} size="xs" />)}<span className="meta">voted</span></div>}
       <p className="meta">{d.totalVotes} {d.totalVotes === 1 ? 'vote' : 'votes'}{d.open && !isMe ? ' · Tap an option to vote (one vote per account)' : ''}</p>
       {d.suggestions.length > 0 && (
-        <ul className="dp-sugg">{d.suggestions.map((x) => <li key={x.id}><b>{x.author.name}</b> {x.text}</li>)}</ul>
+        <ul className="dp-sugg">{d.suggestions.map((x) => <li key={x.id}><Avatar name={x.author.name} src={x.author.avatar} size="xs" /><b>{x.author.name}</b> {x.text}</li>)}</ul>
       )}
       {d.open && !isMe && (
         <form className="inline-form" onSubmit={suggest}>
